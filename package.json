@@ -1,0 +1,39 @@
+{
+  "name": "minicarreteras",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test": "vitest run tests/unit.test.ts tests/load.test.ts",
+    "e2e": "playwright test",
+    "offline": "npm run build && node tests/offline.mjs"
+  },
+  "dependencies": {
+    "dexie": "^4.4.7",
+    "gifenc": "^1.0.3",
+    "howler": "^2.2.4",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "pixi.js": "^8.24.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/howler": "^2.2.13",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.98.0",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

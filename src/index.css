@@ -1,0 +1,72 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+:root {
+  font:
+    16px system-ui,
+    sans-serif;
+  color: #203449;
+  --shadow: 0 4px 0 #20344915, 0 8px 26px #173a4724;
+  --paper: #fffefa;
+  --ink: #203449;
+}
+body {
+  margin: 0;
+  background: #c5e3b4;
+  user-select: none;
+  overscroll-behavior: none;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+button,
+nav,
+header,
+.brand,
+.selector,
+.actions,
+.pill,
+footer,
+h2,
+span,
+i {
+  display: flex;
+  align-items: center;
+}
+button {
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  border: none;
+  cursor: pointer;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0;
+  border-radius: 50px;
+  background: var(--paper);
+  transition: 0.17s;
+}
+button:hover {
+  filter: brightness(0.96);
+  transform: translateY(-2px);
+}
+button:active {
+  transform: scale(0.94);
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+svg {
+  width: 1.42em;
+  height: 1.42em;
+  stroke-width: 2.35;
+  flex-shrink: 0;
+}

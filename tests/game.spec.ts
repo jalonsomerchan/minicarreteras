@@ -1,0 +1,81 @@
+import { test, expect } from "@playwright/test";
+test("construcción táctil, velocidad, pausa y reanudación", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByText("Jugar").click();
+  await page.keyboard.press("Space");
+  const cdp = await page.context().newCDPSession(page);
+  for (let i = 0; i < 8; i++)
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: i ? "touchMove" : "touchStart",
+      touchPoints: [{ x: 438 + i * 46, y: 391 - i * 6.6 }],
+    });
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect(page.getByTitle("Carretera", { exact: true })).toHaveText("26");
+  await page.keyboard.press("f");
+  await expect(page.locator(".pill").first()).toHaveText("1");
+  await page.getByTitle("Menú").click();
+  await page.getByText("Guardar y salir").click();
+  await expect(page.getByText("Jugar")).toBeVisible();
+  await page.reload();
+  await page.getByTitle("Partidas").click();
+  await page.locator("section nav button").first().click();
+  await expect(page.getByTitle("Carretera", { exact: true })).toHaveText("26");
+});
+test("móvil y creativo", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await page.getByText("Clásico").click();
+  await page.getByText("Creativo").click();
+  await page.getByText("Jugar").click();
+  await expect(page.getByTitle("Carretera", { exact: true })).toHaveText("∞");
+  await expect(page.locator("footer")).toBeInViewport();
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 375);
+});
+test("derrota y continuación", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByText("Jugar").click();
+  await page.keyboard.press("f");
+  await page.clock.runFor(21000);
+  await expect(page.getByText("Ciudad saturada")).toBeVisible();
+  await page.getByText("Seguir en Infinito").click();
+  await expect(page.getByText("Ciudad saturada")).toBeHidden();
+});
+test("dos dedos amplían sin construir y el trazado vertical coincide", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByText("Jugar").click();
+  await page.keyboard.press("Space");
+  const cdp = await page.context().newCDPSession(page);
+  const send = (
+    type: string,
+    touchPoints: { x: number; y: number; id: number }[],
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type: type as "touchStart" | "touchEnd" | "touchMove",
+      touchPoints,
+    });
+  await send("touchStart", [
+    { x: 145, y: 400, id: 1 },
+    { x: 245, y: 400, id: 2 },
+  ]);
+  for (const d of [51, 60])
+    await send("touchMove", [
+      { x: 195 - d, y: 400, id: 1 },
+      { x: 195 + d, y: 400, id: 2 },
+    ]);
+  await send("touchEnd", []);
+  await page.waitForTimeout(100);
+  await expect(page.getByTitle("Carretera", { exact: true })).toHaveText("32");
+  await send("touchStart", [{ x: 177, y: 289, id: 1 }]);
+  await send("touchMove", [{ x: 213, y: 537, id: 1 }]);
+  await send("touchEnd", []);
+  await expect(page.getByTitle("Carretera", { exact: true })).toHaveText("26");
+});
