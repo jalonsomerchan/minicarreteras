@@ -17,7 +17,7 @@ Las pruebas del navegador requieren Chromium de Playwright. Si falta, ejecuta `n
 
 ## Controles
 
-Arrastra entre las casas y los marcadores del mismo color. Usa dos dedos para desplazar y ampliar, o Mayús y arrastre y la rueda del ratón. Espacio alterna pausa y marcha. F activa la velocidad triple. Las teclas 1 a 7 seleccionan herramientas. El botón derecho borra. Escape abre el menú.
+Arrastra entre las casas y los marcadores del mismo color. Usa dos dedos para desplazar y ampliar, o Mayús y arrastre y la rueda del ratón. También puedes mover la cámara con las flechas, WASD o la herramienta de mano. La mira restaura el encuadre. Espacio alterna pausa y marcha. F activa la velocidad triple. Las teclas 1 a 7 seleccionan herramientas. El botón derecho borra. Escape abre el menú.
 
 En mando, usa el stick izquierdo como cursor, el derecho para la cámara, A para seleccionar o dibujar, X para borrar, B para el menú, los botones superiores para zoom y Start para pausar. La asignación presupone un mando estándar de Gamepad API.
 

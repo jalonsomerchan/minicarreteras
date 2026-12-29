@@ -1,3 +1,4 @@
+import { Hand, LocateFixed } from "lucide-react";
 import { tone, ambience } from "./sound";
 import { guidance } from "./tutorial";
 import { clip } from "./capture";
@@ -322,14 +323,14 @@ function App() {
       if (e.isTrusted) el.setPointerCapture(e.pointerId);
       points.set(e.pointerId, [e.clientX, e.clientY]);
       erase = e.button === 2;
-      path = points.size === 1 ? [point(e)] : [];
+      path = points.size === 1 && tool !== -1 && e.button !== 1 && !e.shiftKey ? [point(e)] : [];
       pinch = 0;
     };
     el.onpointermove = (e) => {
       const old = points.get(e.pointerId);
       if (!old) return;
       points.set(e.pointerId, [e.clientX, e.clientY]);
-      if (points.size > 1 || e.buttons === 4 || e.shiftKey) {
+      if (tool === -1 || points.size > 1 || e.buttons === 4 || e.shiftKey) {
         path = [];
         cam.current.x += (e.clientX - old[0]) / points.size;
         cam.current.y += (e.clientY - old[1]) / points.size;
@@ -419,6 +420,17 @@ function App() {
       if (!g) {
         if (e.key === "ArrowLeft") arrow(true);
         if (e.key === "ArrowRight") arrow(false);
+        return;
+      }
+      if (g.reward || g.over >= 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+      const keyName = e.key.toLowerCase();
+      const dx = Number(["arrowleft","a"].includes(keyName)) - Number(["arrowright","d"].includes(keyName));
+      const dy = Number(["arrowup","w"].includes(keyName)) - Number(["arrowdown","s"].includes(keyName));
+      if (dx || dy) {
+        e.preventDefault();
+        path = [];
+        cam.current.x += dx * 36;
+        cam.current.y += dy * 36;
         return;
       }
       if (e.code === "Space") {
@@ -600,6 +612,13 @@ function App() {
               </button>
             </nav>
           </header>
+          <nav className="camera" aria-label="Cámara">
+            <button title="Mover mapa" aria-pressed={tool===-1} className={tool===-1?"active":""} onClick={()=>{
+              setTool(tool===-1?0:-1);
+              message(tool===-1?"Carretera":"Arrastra para mover el mapa");
+            }}><Hand/></button>
+            <button title="Centrar mapa" onClick={()=>{cam.current={x:0,y:0,z:1}}}><LocateFixed/></button>
+          </nav>
           <footer>
             {icons.slice(0, g.mode === 3 ? 9 : 7).map((Icon, i) => (
               <button
@@ -822,7 +841,7 @@ function App() {
                 </p>
                 <p>
                   Espacio pausa · F acelera · 1–7 herramientas · Botón derecho
-                  borra · Mayús y arrastre desplaza · Rueda o dos dedos acercan.
+                  borra · Flechas, WASD, Mayús y arrastre o herramienta de mano para mover el mapa · Rueda o pellizco para el zoom.
                 </p>
               </>
             )}

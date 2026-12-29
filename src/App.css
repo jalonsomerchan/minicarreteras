@@ -313,3 +313,16 @@ aside > button {
   border-radius: 9px;
   flex-shrink: 0;
 }
+.camera {
+  position: fixed;
+  right: 3%;
+  bottom: max(106px, calc(env(safe-area-inset-bottom) + 88px));
+  flex-direction: column;
+  gap: 6px;
+  z-index: 1;
+}
+@media (max-height: 480px) {
+  .camera { flex-direction: row; bottom: 12px; }
+  .camera button {min-width: 34px; min-height: 34px;}
+  footer button {min-width: min(45px, 8vw);}
+}

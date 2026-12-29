@@ -79,3 +79,25 @@ test("dos dedos amplían sin construir y el trazado vertical coincide", async ({
   await send("touchEnd", []);
   await expect(page.getByTitle("Carretera", { exact: true })).toHaveText("26");
 });
+
+test("cámara con flechas, WASD, mano y centrado sin gastar piezas", async ({page})=>{
+  await page.goto("/");
+  await page.getByText("Jugar").click();
+  await page.keyboard.press("Space");
+  const frame=()=>page.locator("canvas").evaluate((el:HTMLCanvasElement)=>el.toDataURL());
+  await page.waitForTimeout(150);
+  const original=await frame();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async()=>await frame()===original).toBe(false);
+  await page.keyboard.press("a");
+  await expect.poll(async()=>await frame()===original).toBe(true);
+  await page.getByTitle("Mover mapa").click();
+  await page.mouse.move(438,391);
+  await page.mouse.down();
+  await page.mouse.move(760,345);
+  await page.mouse.up();
+  await expect.poll(async()=>await frame()===original).toBe(false);
+  await page.getByTitle("Centrar mapa").click();
+  await expect.poll(async()=>await frame()===original).toBe(true);
+  await expect(page.getByTitle("Carretera",{exact:true})).toHaveText("32");
+});
