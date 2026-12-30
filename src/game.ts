@@ -80,11 +80,12 @@ export function start(city: number, mode: number, tiles: number[], seed = 1) {
     rate: 1,
     level: 0,
     last: 0,
+    growthVersion: 2,
   };
-  spawn(g, true, 0, 332);
-  spawn(g, false, 0, 307);
-  spawn(g, true, 1, 211);
-  spawn(g, false, 1, 428);
+  const red = spawn(g, true, 0, 332);
+  spawn(g, false, 0, 307, red ? [red.n] : []);
+  const blue = spawn(g, true, 1, 211);
+  spawn(g, false, 1, 205, blue ? [blue.n] : []);
   return g;
 }
 export type Game = ReturnType<typeof start>;
@@ -94,8 +95,35 @@ export const inside = (g: Game, n: number) =>
   (g.mode === 3 ||
     (Math.abs(x(n) - 15.5) < 9 + g.level * 2 &&
       Math.abs(y(n) - 9.5) < 6 + g.level));
-export function spawn(g: Game, home: boolean, c: number, target?: number) {
-  const possible = g.tiles.flatMap((t, n) =>
+// Shortest buildable land distances, independent of the player's roads. New
+// colours must not start on an isolated island or with impossibly long commutes.
+// A diagonal road still costs sqrt(2), like the actual movement simulation.
+function landDistances(g: Game, anchors: number[]) {
+  const distances = new Map(anchors.map((n) => [n, 0]));
+  const open = new Set(anchors);
+  const blockers = new Set(g.sites.map((s) => s.n));
+  while (open.size) {
+    let a = -1, best = Infinity;
+    for (const n of open) if (distances.get(n)! < best) {
+      best = distances.get(n)!;
+      a = n;
+    }
+    open.delete(a);
+    for (const delta of [-33, -32, -31, -1, 1, 31, 32, 33]) {
+      const b = a + delta;
+      const length = dist(a, b);
+      if (!inside(g, b) || g.tiles[b] || length > 1.5) continue;
+      const next = best + length;
+      if (next >= (distances.get(b) ?? Infinity)) continue;
+      distances.set(b, next);
+      // A building may be an endpoint, never a through road.
+      if (!blockers.has(b)) open.add(b);
+    }
+  }
+  return distances;
+}
+export function spawn(g: Game, home: boolean, c: number, target?: number, anchors: number[] = []) {
+  let possible = g.tiles.flatMap((t, n) =>
     !t &&
     inside(g, n) &&
     !g.edges.some((e) => e.a === n || e.b === n) &&
@@ -104,13 +132,53 @@ export function spawn(g: Game, home: boolean, c: number, target?: number) {
       ? [n]
       : [],
   );
+  if (anchors.length) {
+    const distances = landDistances(g, anchors);
+    const reachable = possible.filter((n) => distances.has(n));
+    // Leave room for gradual growth. Prefer a short but meaningful first route
+    // (up to 8.5 road-length units), relaxing the bound only when space runs out.
+    const limit = 8.5 + Math.min(7, Math.max(0, g.week - 4));
+    const nearby = reachable.filter((n) => distances.get(n)! <= limit);
+    const nearest = Math.min(...reachable.map((n) => distances.get(n)!));
+    possible = nearby.length ? nearby : reachable.filter((n) => distances.get(n)! <= nearest + 2);
+  }
   if (!possible.length) return;
   g.seed = (Math.imul(g.seed, 1664525) + 1013904223) >>> 0;
   const n =
     target === undefined
       ? possible[g.seed % possible.length]
       : possible.sort((a, b) => dist(a, target) - dist(b, target))[0];
-  g.sites.push({ n, c, home, q: home ? 0 : 1, heat: 0, big: false });
+  const site: Site = { n, c, home, q: home ? 0 : 1, heat: 0, big: false };
+  g.sites.push(site);
+  return site;
+}
+// Give existing colours additional supply before raising demand. Use terrain
+// and building layout rather than current queue/score, so disconnecting a
+// destination never earns a reward and the same seed remains reproducible.
+function reinforce(g: Game) {
+  const destinations = g.sites.filter((s) => !s.home);
+  const needs = [...new Set(destinations.map((s) => s.c))].map((c) => {
+    const homes = g.sites.filter((s) => s.home && s.c === c);
+    const distances = homes.length ? landDistances(g, homes.map((h) => h.n)) : new Map<number, number>();
+    const local = destinations.filter((d) => d.c === c).map((d) => ({
+      d,
+      load: (d.big ? 1.65 : d.station ? 1.4 : 1) * Math.max(1, (distances.get(d.n) ?? 14) / 7),
+    })).sort((a, b) => b.load - a.load);
+    return { c, anchor: local[0].d.n, load: local.reduce((sum, d) => sum + d.load, 0) / Math.max(0.5, homes.length) };
+  }).sort((a, b) => b.load - a.load || a.c - b.c);
+  for (const need of needs) if (spawn(g, true, need.c, undefined, [need.anchor])) break;
+}
+function grow(g: Game, c: number) {
+  let homes = g.sites.filter((s) => s.home && s.c === c);
+  if (!homes.length) {
+    const home = spawn(g, true, c);
+    if (!home) return;
+    homes = [home];
+  }
+  // If a new house has no destination on its island, place a destination near
+  // it; otherwise choose a reachable site close to matching supply.
+  const anchors = homes.map((h) => h.n);
+  spawn(g, false, c, undefined, anchors);
 }
 export const edge = (g: Game, a: number, b: number) =>
   g.edges.find((e) => (e.a === a && e.b === b) || (e.a === b && e.b === a));
@@ -318,6 +386,15 @@ function search(g: Game, a: number, b: number, adj: Graph["adj"]) {
   }
   return [];
 }
+function roadLength(g: Game, path: number[]) {
+  let length = 0;
+  const adj = graphs.get(g)?.adj;
+  for (let i = 1; i < path.length; i++) {
+    const e = adj?.get(path[i - 1])?.find((e) => e.a === path[i] || e.b === path[i]);
+    length += dist(path[i - 1], path[i]) / (e?.k === 5 ? 2.5 : 1);
+  }
+  return length;
+}
 export const capacity = (big: boolean) => (big ? 9 : 5);
 export const day = (g: Game) => Math.floor(g.tick / 200) % 7;
 export const rush = (g: Game) =>
@@ -325,6 +402,12 @@ export const rush = (g: Game) =>
 export function step(g: Game) {
   if (g.over >= 0 || g.reward) return;
   const t = ++g.tick;
+  // Old saves keep every existing building and road. If their first supply
+  // event already passed, introduce the missing reinforcement once on resume.
+  if (g.growthVersion !== 2) {
+    g.growthVersion = 2;
+    if (t > 700 && g.rate && t % (700 / g.rate) !== 0) reinforce(g);
+  }
   if (t % 1400 === 0) {
     g.week++;
     g.reward = g.mode !== 3;
@@ -334,9 +417,13 @@ export function step(g: Game) {
     }
     const service = lines[g.city];
     if (service && g.level === 1 && !g.sites.some((s) => s.station)) {
-      const n = g.sites.length;
-      spawn(g, false, 0, service.nodes[1]);
-      if (g.sites[n]) g.sites[n].station = true;
+      const station = spawn(g, false, 0, service.nodes[1]);
+      if (station) {
+        station.station = true;
+        // A station introduces three requests per service. Provide its own
+        // nearby house to avoid doubling demand on an already busy red fleet.
+        spawn(g, true, 0, undefined, [station.n]);
+      }
     }
     const d = g.sites.find((s) => !s.home && !s.big);
     if (d && g.week % 2 === 0) d.big = true;
@@ -349,9 +436,8 @@ export function step(g: Game) {
       (t % 1400 === 0 && g.level === g.week - 1))
   ) {
     const c = (2 + Math.floor((t * g.rate - 1) / 1400)) % 5;
-    if ((t * g.rate) % 1400) spawn(g, true, c);
-    else if (g.sites.some((h) => h.home && h.c === c)) spawn(g, false, c);
-    else spawn(g, true, c);
+    if ((t * g.rate) % 1400) reinforce(g);
+    else grow(g, c);
   }
   for (const s of g.sites)
     if (!s.home) {
@@ -388,24 +474,20 @@ export function step(g: Game) {
             h.c === s.c &&
             g.cars.filter((c) => c.h === h.n).length < 2,
         )
-        .sort((a, b) => dist(a.n, s.n) - dist(b.n, s.n));
-      for (const h of homes) {
-        const path = route(g, h.n, s.n),
-          back = route(g, s.n, h.n);
-        if (path.length && back.length) {
-          g.cars.push({
-            h: h.n,
-            d: s.n,
-            path,
-            back,
-            p: 0,
-            t: 0,
-            v: 0,
-            returning: false,
-          });
-          break;
-        }
-      }
+        .map((h) => ({ h, path: route(g, h.n, s.n), back: route(g, s.n, h.n) }))
+        .filter(({ path, back }) => path.length && back.length)
+        .sort((a, b) => roadLength(g, a.path) + roadLength(g, a.back) - roadLength(g, b.path) - roadLength(g, b.back));
+      const nearest = homes[0];
+      if (nearest) g.cars.push({
+        h: nearest.h.n,
+        d: s.n,
+        path: nearest.path,
+        back: nearest.back,
+        p: 0,
+        t: 0,
+        v: 0,
+        returning: false,
+      });
     }
   const occupied = new Set<number>();
   const lanes = new Map<number, Car[]>();

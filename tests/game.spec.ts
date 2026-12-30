@@ -101,3 +101,27 @@ test("cámara con flechas, WASD, mano y centrado sin gastar piezas", async ({pag
   await expect.poll(async()=>await frame()===original).toBe(true);
   await expect(page.getByTitle("Carretera",{exact:true})).toHaveText("32");
 });
+
+test("Los Ángeles: dos rutas válidas permiten llegar a semana 2 desde la interfaz", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByText("Jugar").click();
+  await page.keyboard.press("Space");
+  // Red uses the original tutorial route; blue is now a shorter independent
+  // route in the northern part of the map (6 road-length units).
+  for (const [x1, y1, x2, y2] of [[438,391,760,345],[760,207,484,207]]) {
+    await page.mouse.move(x1,y1);
+    await page.mouse.down();
+    await page.mouse.move(x2,y2,{steps:8});
+    await page.mouse.up();
+  }
+  await expect(page.getByTitle("Carretera",{exact:true})).toHaveText("21");
+  await page.keyboard.press("f");
+  await page.clock.runFor(24_500);
+  await expect(page.getByText("Semana 2",{exact:true})).toBeVisible();
+  await page.getByText("+26 carreteras",{exact:true}).click();
+  await page.clock.runFor(4_000);
+  await expect(page.getByText("Ciudad saturada")).toBeHidden();
+  await expect(page.locator(".pill").first()).not.toHaveText("0");
+});
